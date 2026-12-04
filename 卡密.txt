@@ -1,0 +1,128 @@
+-- ============================================================
+-- 独立卡密系统（悬浮窗，验证通过后拉取 Worker 脚本）
+-- 卡密：917813（多人可重复使用）
+-- ============================================================
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local lp = Players.LocalPlayer
+
+-- 正确卡密
+local CORRECT_KEY = "917813"
+-- 验证成功后要加载的脚本地址
+local SCRIPT_URL = "https://jolly-field-4ed9.3524485519.workers.dev"
+
+-- 挂载容器：优先 gethui，没有就退回 PlayerGui
+local function getParent()
+    local ok, g = pcall(function() return gethui() end)
+    if ok and g then return g end
+    local pg = lp:FindFirstChild("PlayerGui")
+    if pg then return pg end
+    return lp:WaitForChild("PlayerGui", 10)
+end
+
+local parent = getParent()
+
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "KeyPanel"
+Gui.ResetOnSpawn = false
+Gui.IgnoreGuiInset = true
+Gui.DisplayOrder = 9999
+Gui.Parent = parent
+
+local Panel = Instance.new("Frame")
+Panel.Size = UDim2.fromOffset(260, 170)
+Panel.Position = UDim2.new(0.5, -130, 0.5, -85)
+Panel.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+Panel.BorderSizePixel = 0
+Panel.Active = true
+Panel.Draggable = true
+Panel.Parent = Gui
+
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 10)
+Corner.Parent = Panel
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 34)
+Title.Position = UDim2.fromOffset(0, 8)
+Title.BackgroundTransparency = 1
+Title.Text = "🔑 卡密验证"
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 16
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.Parent = Panel
+
+local KeyBox = Instance.new("TextBox")
+KeyBox.Size = UDim2.new(0.82, 0, 0, 36)
+KeyBox.Position = UDim2.new(0.09, 0, 0, 48)
+KeyBox.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
+KeyBox.Text = ""
+KeyBox.PlaceholderText = "请输入卡密"
+KeyBox.Font = Enum.Font.Gotham
+KeyBox.TextSize = 14
+KeyBox.TextColor3 = Color3.new(1, 1, 1)
+KeyBox.ClearTextOnFocus = false
+KeyBox.Parent = Panel
+Instance.new("UICorner", KeyBox).CornerRadius = UDim.new(0, 6)
+
+local Status = Instance.new("TextLabel")
+Status.Size = UDim2.new(0.9, 0, 0, 22)
+Status.Position = UDim2.new(0.05, 0, 0, 92)
+Status.BackgroundTransparency = 1
+Status.Text = ""
+Status.Font = Enum.Font.Gotham
+Status.TextSize = 12
+Status.TextColor3 = Color3.fromRGB(255, 80, 80)
+Status.Parent = Panel
+
+local Submit = Instance.new("TextButton")
+Submit.Size = UDim2.new(0.82, 0, 0, 36)
+Submit.Position = UDim2.new(0.09, 0, 0, 122)
+Submit.BackgroundColor3 = Color3.fromRGB(70, 130, 255)
+Submit.Text = "确认提交"
+Submit.Font = Enum.Font.GothamBold
+Submit.TextSize = 14
+Submit.TextColor3 = Color3.new(1, 1, 1)
+Submit.AutoButtonColor = false
+Submit.Parent = Panel
+Instance.new("UICorner", Submit).CornerRadius = UDim.new(0, 6)
+
+local loaded = false
+
+local function CheckKey()
+    if loaded then return end
+    local input = KeyBox.Text
+
+    if input == "" then
+        Status.Text = "⚠️ 请先填写卡密"
+        Status.TextColor3 = Color3.fromRGB(255, 180, 60)
+        return
+    end
+
+    if input == CORRECT_KEY then
+        loaded = true
+        Status.Text = "✅ 验证通过，正在加载..."
+        Status.TextColor3 = Color3.fromRGB(80, 255, 120)
+        Submit.AutoButtonColor = false
+        Submit.Text = "已通过"
+
+        wait(0.6)
+        Gui:Destroy()
+
+        local ok, err = pcall(function()
+            loadstring(game:HttpGet(SCRIPT_URL))()
+        end)
+        if not ok then
+            warn("[卡密系统] 脚本加载失败：" .. tostring(err))
+        end
+    else
+        Status.Text = "❌ 卡密错误，拒绝访问"
+        Status.TextColor3 = Color3.fromRGB(255, 70, 70)
+    end
+end
+
+Submit.MouseButton1Click:Connect(CheckKey)
+KeyBox.FocusLost:Connect(function(enterPressed)
+    if enterPressed then CheckKey() end
+end)
