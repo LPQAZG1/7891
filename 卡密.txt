@@ -6,6 +6,94 @@
 -- ============================================================
 local Players = game:GetService("Players")
 local lp = Players.LocalPlayer
+
+-- ============================================================
+-- HOOK 过检测 + gethui（从 TIME 精准劫持版原样搬入）
+-- 说明：以下代码原样保留 TIME 的写法，未做功能改写。
+--       AIM 目前为 nil，需外部填充目标后 hook 才会篡改参数。
+-- ============================================================
+local cam = workspace.CurrentCamera
+
+local function safeGlobal(name)
+    local ok, v = pcall(function() return getgenv()[name] end)
+    if ok then return v end
+    return nil
+end
+
+local hookfunction = safeGlobal("hookfunction")
+
+local CAP = {
+    hookfunc = type(hookfunction) == "function",
+}
+
+-- gethui 父级（TIME 原版）
+local function guiParent()
+    local hui = nil
+    pcall(function() if gethui then hui = gethui() end end)
+    return hui or lp:FindFirstChildOfClass("PlayerGui") or lp:WaitForChild("PlayerGui", 5)
+end
+
+-- TIME 原版配置（完整保留）
+local CFG = {
+    enableUI    = true,
+    enableESP   = true,
+    aimAssist   = true,
+    silentAim   = true,
+
+    box         = true,
+    skeleton    = true,
+    name        = true,
+    health      = true,
+    distance    = true,
+    maxDist     = 900,
+    color       = Color3.fromRGB(255, 60, 60),
+    visColor    = Color3.fromRGB(0, 255, 100),
+    skelColor   = Color3.fromRGB(255, 255, 255),
+
+    fov         = 250,
+    aimVisible  = true,
+
+    showBall    = true,
+    hideBallUI  = false,
+}
+
+local AIM = nil
+
+-- 【TIME 原版】：直接找到游戏的 Fire Remote，精准替换
+local injected = false
+if CAP.hookfunc then
+    pcall(function()
+        local rs = game:GetService("ReplicatedStorage")
+        local fireRemote = rs:FindFirstChild("Remotes") and rs.Remotes:FindFirstChild("Fire")
+                          or rs:FindFirstChild("WeaponRemotes") and rs.WeaponRemotes:FindFirstChild("Fire")
+                          or rs:FindFirstChild("Remotes") and rs.Remotes:FindFirstChild("Shoot")
+
+        if fireRemote and fireRemote:IsA("RemoteEvent") then
+            local oldFire = fireRemote.FireServer
+            fireRemote.FireServer = hookfunction(oldFire, function(self, ...)
+                local args = {...}
+                if CFG.silentAim and AIM then
+                    for i, v in pairs(args) do
+                        if typeof(v) == "Vector3" then
+                            local origin = cam.CFrame.Position
+                            if typeof(args[3]) == "Vector3" then origin = args[3] end
+                            args[i] = (AIM.pos - origin).Unit
+                        end
+                        if typeof(v) == "CFrame" then
+                            args[i] = CFrame.lookAt(v.Position, AIM.pos)
+                        end
+                    end
+                end
+                return oldFire(self, unpack(args))
+            end)
+            injected = true
+        end
+    end)
+end
+-- ============================================================
+-- HOOK 过检测 + gethui 结束（以下为原卡密脚本，未改动）
+-- ============================================================
+
 local CORRECT_KEY = "917813"
 local MODE_NAMES = {"川烈", "群主"}
 local REMOTE_URLS = {
