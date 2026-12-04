@@ -6,13 +6,19 @@
 -- ============================================================
 local Players = game:GetService("Players")
 local lp = Players.LocalPlayer
+local cam = workspace.CurrentCamera
 
 -- ============================================================
--- HOOK 过检测 + gethui（从 TIME 精准劫持版原样搬入）
--- 说明：以下代码原样保留 TIME 的写法，未做功能改写。
---       AIM 目前为 nil，需外部填充目标后 hook 才会篡改参数。
+-- 【最优先级】HOOK 过检测 + gethui
+-- 脚本加载立即执行，早于卡密 UI 创建
 -- ============================================================
-local cam = workspace.CurrentCamera
+local AIM = nil
+getgenv().TIME_AIM = nil
+-- 暴露给远程脚本更新目标：getgenv().TIME_SET_AIM({pos = Vector3})
+getgenv().TIME_SET_AIM = function(t)
+    AIM = t
+    getgenv().TIME_AIM = t
+end
 
 local function safeGlobal(name)
     local ok, v = pcall(function() return getgenv()[name] end)
@@ -26,40 +32,20 @@ local CAP = {
     hookfunc = type(hookfunction) == "function",
 }
 
--- gethui 父级（TIME 原版）
+-- gethui 父级选择：优先执行器容器，降级 PlayerGui
 local function guiParent()
     local hui = nil
     pcall(function() if gethui then hui = gethui() end end)
     return hui or lp:FindFirstChildOfClass("PlayerGui") or lp:WaitForChild("PlayerGui", 5)
 end
 
--- TIME 原版配置（完整保留）
+-- HOOK 需要的配置（silentAim 开关）
 local CFG = {
-    enableUI    = true,
-    enableESP   = true,
-    aimAssist   = true,
-    silentAim   = true,
-
-    box         = true,
-    skeleton    = true,
-    name        = true,
-    health      = true,
-    distance    = true,
-    maxDist     = 900,
-    color       = Color3.fromRGB(255, 60, 60),
-    visColor    = Color3.fromRGB(0, 255, 100),
-    skelColor   = Color3.fromRGB(255, 255, 255),
-
-    fov         = 250,
-    aimVisible  = true,
-
-    showBall    = true,
-    hideBallUI  = false,
+    silentAim  = true,
+    aimVisible = true,
 }
 
-local AIM = nil
-
--- 【TIME 原版】：直接找到游戏的 Fire Remote，精准替换
+-- 精准定位 Fire Remote 并尝试挂 hook
 local injected = false
 if CAP.hookfunc then
     pcall(function()
@@ -91,7 +77,7 @@ if CAP.hookfunc then
     end)
 end
 -- ============================================================
--- HOOK 过检测 + gethui 结束（以下为原卡密脚本，未改动）
+-- 【最优先级】HOOK + gethui 结束，下面才弹卡密
 -- ============================================================
 
 local CORRECT_KEY = "917813"
@@ -105,14 +91,7 @@ local selectIndex = 1 -- 默认选中：川烈
 -- ============================================================
 -- 卡密验证 UI
 -- ============================================================
-local function getParent()
-    local ok,g = pcall(function() return gethui() end)
-    if ok and g then return g end
-    local pg = lp:FindFirstChild("PlayerGui")
-    if pg then return pg end
-    return lp:WaitForChild("PlayerGui",10)
-end
-local parent = getParent()
+local parent = guiParent()
 local Gui = Instance.new("ScreenGui")
 Gui.Name = "FallenSurvivalKeyUI"
 Gui.ResetOnSpawn = false
