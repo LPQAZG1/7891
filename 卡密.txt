@@ -80,7 +80,7 @@ end
 -- 【最优先级】HOOK + gethui 结束，下面才弹卡密
 -- ============================================================
 
-local CORRECT_KEY = "917813"
+local CORRECT_KEY = ""
 local MODE_NAMES = {"川烈", "群主"}
 local REMOTE_URLS = {
     ["川烈"] = "https://raw.githubusercontent.com/figjoo/9178/main/mn.txt",
